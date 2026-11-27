@@ -1,0 +1,97 @@
+# Replaces the default configuration of the collector inside grafana/otel-lgtm.
+# It is the default one plus the postgresql receiver and the tail_sampling processor.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  # Pulls metrics from the database itself (connections, commits, rows, locks...)
+  postgresql:
+    endpoint: postgres:5432
+    transport: tcp
+    username: shop
+    password: shop
+    databases: [shop]
+    collection_interval: 10s
+    tls:
+      insecure: true
+
+  prometheus/collector:
+    config:
+      scrape_configs:
+        - job_name: "opentelemetry-collector"
+          scrape_interval: 1s
+          static_configs:
+            - targets: ["127.0.0.1:8888"]
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+    path: "/ready"
+
+processors:
+  # Decides per trace, once all its spans arrived: keeps every trace that has an
+  # error (a rejected payment), a 4xx response (out of stock, payment rejected) or
+  # is slow, and 25% of the rest.
+  tail_sampling:
+    decision_wait: 5s
+    policies:
+      - name: errors
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: client-errors
+        type: numeric_attribute
+        numeric_attribute:
+          key: http.response.status_code
+          min_value: 400
+          max_value: 599
+      - name: slow
+        type: latency
+        latency:
+          threshold_ms: 100
+      - name: sample-the-rest
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 25
+  batch:
+
+exporters:
+  otlp_http/metrics:
+    endpoint: http://127.0.0.1:9090/api/v1/otlp
+    tls:
+      insecure: true
+  otlp_http/traces:
+    endpoint: http://127.0.0.1:4418
+    tls:
+      insecure: true
+  otlp_http/logs:
+    endpoint: http://127.0.0.1:3100/otlp
+    tls:
+      insecure: true
+  otlp_grpc/profiles:
+    endpoint: http://127.0.0.1:4040
+    tls:
+      insecure: true
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [tail_sampling, batch]
+      exporters: [otlp_http/traces]
+    metrics:
+      receivers: [otlp, postgresql, prometheus/collector]
+      processors: [batch]
+      exporters: [otlp_http/metrics]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_http/logs]
+    profiles:
+      receivers: [otlp]
+      exporters: [otlp_grpc/profiles]
