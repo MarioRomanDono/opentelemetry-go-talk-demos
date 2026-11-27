@@ -1,0 +1,50 @@
+services:
+  shop:
+    build: .
+    environment:
+      DATABASE_URL: postgres://shop:shop@postgres:5432/shop?sslmode=disable
+      PAYMENT_URL: http://payment-mock/pay
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      payment-mock:
+        condition: service_started
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shop"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  payment-mock:
+    build: ./payment-mock
+
+  client:
+    image: curlimages/curl:latest
+    entrypoint: ["sh", "/client.sh"]
+    environment:
+      TARGET_URL: http://shop:8080
+    volumes:
+      - ./client/client.sh:/client.sh:ro
+    depends_on:
+      - shop
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - shop
+      - payment-mock
