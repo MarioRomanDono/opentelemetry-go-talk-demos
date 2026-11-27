@@ -17,13 +17,14 @@ func main() {
 		id := r.PathValue("id")
 
 		var stock int
-		db.QueryRow("SELECT stock FROM products WHERE id = $1", id).Scan(&stock)
+		db.QueryRowContext(r.Context(), "SELECT stock FROM products WHERE id = $1", id).Scan(&stock)
 		if stock == 0 {
 			http.Error(w, "out of stock", http.StatusConflict)
 			return
 		}
 
-		resp, err := http.Post(paymentURL, "application/json", nil)
+		req, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, paymentURL, nil)
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			http.Error(w, "payment gateway unreachable", http.StatusBadGateway)
 			return

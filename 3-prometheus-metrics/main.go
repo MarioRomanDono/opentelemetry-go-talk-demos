@@ -46,7 +46,7 @@ func main() {
 		logger.Info("purchase request received", "product", id)
 
 		var stock int
-		db.QueryRow("SELECT stock FROM products WHERE id = $1", id).Scan(&stock)
+		db.QueryRowContext(r.Context(), "SELECT stock FROM products WHERE id = $1", id).Scan(&stock)
 		logger.Info("stock checked", "product", id, "stock", stock)
 		if stock == 0 {
 			outOfStock.Inc()
@@ -55,7 +55,8 @@ func main() {
 			return
 		}
 
-		resp, err := http.Post(paymentURL, "application/json", nil)
+		req, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, paymentURL, nil)
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			paymentRequests.WithLabelValues("error").Inc()
 			logger.Error("purchase failed", "product", id, "reason", "payment gateway unreachable", "err", err)
