@@ -1,4 +1,4 @@
-# 7-otel-collector
+# 7. Using OTEL Collector and changing the backend
 
 The shopping service from `6-otel-sdk` with the telemetry sent to a collector instead of to each backend. The collector, Loki (logs), Tempo (traces), Prometheus (metrics) and Grafana come in a single container, [grafana/otel-lgtm](https://github.com/grafana/docker-otel-lgtm). The application code does not change, only where the `OTEL_*` variables point: all three signals go to `http://lgtm:4318`.
 
@@ -19,18 +19,6 @@ flowchart LR
     payment -. "OTLP traces, metrics, logs" .-> collector
     collector -. "postgresql receiver" .-> postgres
 ```
-
-## Behaviour
-
-`POST /purchase/{id}`:
-
-| Result | Status |
-|---|---|
-| Product has no stock (or doesn't exist) | 409 |
-| Payment gateway returned 200 | 200 |
-| Payment gateway returned 403 | 403 |
-
-Stock is checked but never decremented.
 
 ## The collector
 
@@ -68,10 +56,6 @@ With the demo traffic, all the `403` and `409` traces are kept and about a quart
 ## Telemetry
 
 Same as version 6: `otelhttp`, `otelsql`, the runtime instrumentation and the `otelslog` bridge, plus the `shop_out_of_stock_total` business metric. The logs carry `trace_id` and `span_id`, so Grafana links a trace to its logs.
-
-## From a metric to its logs
-
-Grafana's "Related logs" tab in Metrics Drilldown stays empty for these metrics: it only works for metrics created by a Loki recording rule. The link that works goes through the trace. The Go SDK attaches an exemplar (`trace_id`, `span_id`) to a measurement recorded with a request context, such as `shop_out_of_stock_total` or the HTTP histograms. In Explore > Prometheus, enable **Exemplars**, click one on a graph to open its trace in Tempo, and use the trace's logs link to see its Loki logs. This is why the `client-errors` policy keeps every `409` trace: an exemplar of an out-of-stock purchase would otherwise often point to a trace that sampling dropped.
 
 ## Run
 

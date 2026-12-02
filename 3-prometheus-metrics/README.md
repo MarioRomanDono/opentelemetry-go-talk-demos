@@ -1,4 +1,4 @@
-# 3-prometheus-metrics
+# 3. Logs + Prometheus metrics
 
 The shopping service from `2-plain-logging` (logs are kept) with Prometheus metrics exposed in pull mode: the shop and the payment mock serve `/metrics` and Prometheus scrapes them every 5 seconds. There is still no tracing.
 
@@ -10,18 +10,6 @@ flowchart LR
     prometheus["prometheus"] -. "scrape /metrics" .-> shop
     prometheus -. "scrape /metrics" .-> payment
 ```
-
-## Behaviour
-
-`POST /purchase/{id}`:
-
-| Result | Status |
-|---|---|
-| Product has no stock (or doesn't exist) | 409 |
-| Payment gateway returned 200 | 200 |
-| Payment gateway returned 403 | 403 |
-
-Stock is checked but never decremented.
 
 ## Metrics
 

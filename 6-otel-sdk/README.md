@@ -1,6 +1,6 @@
-# 6-otel-sdk
+# 6. OpenTelemetry instrumentation with Go SDK
 
-The shopping service from `4-zipkin-tracing` (logs, metrics and traces) instrumented with the OpenTelemetry Go SDK. There is no collector yet: both services export straight to the backends over OTLP/HTTP.
+The shopping service from `4-zipkin-tracing` (logs, metrics and traces) instrumented with the OpenTelemetry Go SDK. Both services export straight to the backends over OTLP/HTTP.
 
 - **Traces** go to [Zipkin](https://github.com/openzipkin-contrib/zipkin-otel), which accepts OTLP (`zipkin-otel` image).
 - **Logs** go to [VictoriaLogs](https://docs.victoriametrics.com/victorialogs/), which accepts OTLP logs.
@@ -19,18 +19,6 @@ flowchart LR
     shop -. "OTLP logs" .-> victorialogs["victorialogs"]
     payment -. "OTLP logs" .-> victorialogs
 ```
-
-## Behaviour
-
-`POST /purchase/{id}`:
-
-| Result | Status |
-|---|---|
-| Product has no stock (or doesn't exist) | 409 |
-| Payment gateway returned 200 | 200 |
-| Payment gateway returned 403 | 403 |
-
-Stock is checked but never decremented.
 
 ## Instrumentation
 
@@ -70,15 +58,15 @@ A purchase that reaches the payment gateway produces one trace:
   - `http post` (shop, client): outbound call to the payment gateway
     - `post /pay` (payment-mock, server)
 
-Out-of-stock purchases only have the first two spans. (Zipkin shows span names in lowercase.)
+Out-of-stock purchases only have the first two spans.
 
 ## Logs and traces
 
 Logs are only exported to VictoriaLogs: the services print nothing to stdout, so `docker compose logs` shows nothing from them. The records carry `trace_id` and `span_id`, taken from the context passed to `InfoContext`, plus `service.name` and the fields of the log call.
 
-To go from a trace to its logs, copy the trace id from Zipkin, open the VictoriaLogs UI at http://localhost:9428/select/vmui and run:
+To go from a trace to its logs, copy the trace id from Zipkin, open the VictoriaLogs UI at <http://localhost:9428/select/vmui> and run:
 
-```
+```text
 trace_id:<trace_id> | sort by (_time)
 ```
 
@@ -98,7 +86,7 @@ Metrics reach Prometheus every 5 seconds (`OTEL_METRIC_EXPORT_INTERVAL`). Dots i
 
 Example: purchase rate by status in the last minute.
 
-```
+```text
 sum by (http_response_status_code) (rate(http_server_request_duration_seconds_count{job="shop"}[1m]))
 ```
 

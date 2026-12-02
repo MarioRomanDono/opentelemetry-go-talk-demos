@@ -1,4 +1,4 @@
-# 5-otelc-auto
+# 5. OpenTelemetry zero-code instrumentation with otelc
 
 The shopping service from `1-not-instrumented` instrumented automatically at compile time with [`otelc`](https://github.com/open-telemetry/opentelemetry-go-compile-instrumentation), the OpenTelemetry Go compile-time instrumentation tool. The shop and the payment mock are built with `otelc go build` instead of `go build`, and export their traces over OTLP straight to Zipkin and their metrics straight to Prometheus (using the [`zipkin-otel`](https://github.com/openzipkin-contrib/zipkin-otel) image, which adds OTLP/HTTP endpoints to the Zipkin server), with no collector. There is no manual instrumentation and no logging or metrics in the code.
 
@@ -18,7 +18,6 @@ flowchart LR
 - `Dockerfile` and `payment-mock/Dockerfile` install `otelc` (pinned to a commit of `main`) and build with `otelc go build`.
 - `docker-compose.yml` adds Zipkin and the standard `OTEL_*` environment variables (service name, OTLP endpoint and protocol). Zipkin only handles traces, so the metrics go to Prometheus through its OTLP receiver (`--web.enable-otlp-receiver`), which means they are pushed by the apps instead of scraped. The metric export interval is set to 5s. The logs exporter is disabled.
 - `otel.instrumentation.go` declares the contrib instrumentation modules (see Metrics), and `go.mod` and `go.sum` pull them in.
-- `main.go` passes the request context to the database query and to the payment request (`QueryRowContext`, `NewRequestWithContext`). This is the only code change, and it is required: the instrumentation can only link the spans of a request if the code hands the context down. Without it the inbound request, the `SELECT` and the payment call end up in three unrelated traces.
 
 ## Traces
 
@@ -43,10 +42,6 @@ The instrumentation hooks bundled in `otelc` only produce spans for `net/http` a
 - `otel/init`: initializes the SDK and the runtime metrics. It replaces the built-in initialization.
 - `net/http/otelchttp/server` and `net/http/otelchttp/client`: HTTP spans and metrics (the payment mock only needs `server`).
 - `database/sql/otelcsql`: `select` spans. It produces no metrics, so there are still no database metrics.
-
-The modules are pinned to `v0.1.0`, the first tagged release (2026-12-01). `go get` cannot resolve their package paths, so the requirements are added with `go mod edit -require` followed by `go mod tidy`.
-
-`otelc` v1.2.2 cannot build this: it fails with `package ...otelctrace is not part of a module`. The fix is in v1.3.0, but its release was not available through the Go module proxy used here, so `otelc` is pinned to a pseudo-version of `main` from 2026-11-27 (`6d5561d58dda`) both in the Dockerfiles and, as a `tool` dependency, in `go.mod` (without it `otelc` tries to resolve its own module at the latest version). Once v1.3.0 is available, replace the pseudo-version with it.
 
 ## Run
 

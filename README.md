@@ -1,6 +1,6 @@
 # OpenTelemetry for Go: from no observability to a collector
 
-Seven versions of the same Go application, each one adding observability to the previous step. They illustrate a talk on OpenTelemetry.
+Seven versions of the same Go application, each one adding observability to the previous step. They serve as reference material for my [*Discover what is happening inside your Go application with OpenTelemetry*](https://docs.google.com/presentation/d/1OM4WRIcVHwy8QPJl75861WOmmAkIwFyoVP609-RFINw/edit?usp=sharing) talk. 
 
 The application is a shopping service: `POST /purchase/{id}` checks the stock in Postgres, then calls a payment gateway mock that answers `200` or `403` at random. Out-of-stock purchases return `409`. A client container sends a request every 100 ms. Everything runs with Docker Compose.
 
@@ -16,7 +16,7 @@ flowchart LR
 | Version | What it adds | Backends |
 |---|---|---|
 | [1-not-instrumented](1-not-instrumented) | Baseline, no logs, metrics or traces | |
-| [2-plain-logging](2-plain-logging) | `slog` logs in the shop and the payment mock | |
+| [2-plain-logging](2-plain-logging) | `slog` logs in the shop and the payment mock, written to stdout | |
 | [3-prometheus-metrics](3-prometheus-metrics) | Hand-written metrics with the Prometheus client (pull) | Prometheus |
 | [4-zipkin-tracing](4-zipkin-tracing) | Tracing with zipkin-go (B3 propagation), trace ids in the logs | Prometheus, Zipkin |
 | [5-otelc-auto](5-otelc-auto) | Automatic instrumentation with `otelc`, no code changes, OTLP export | Prometheus, Zipkin |

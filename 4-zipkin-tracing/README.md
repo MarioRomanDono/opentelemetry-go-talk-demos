@@ -1,4 +1,4 @@
-# 4-zipkin-tracing
+# 4. Logs + Metrics + Zipkin tracing
 
 The shopping service from `3-prometheus-metrics` (logs and metrics are kept) with distributed tracing. The shop and the payment mock are instrumented with [zipkin-go](https://github.com/openzipkin/zipkin-go), Zipkin's own Go library (no OpenTelemetry), and report their spans to Zipkin over HTTP. The trace context is propagated from the shop to the payment mock using Zipkin's B3 headers (`X-B3-TraceId`, `X-B3-SpanId`...).
 
@@ -12,18 +12,6 @@ flowchart LR
     shop -. "spans" .-> zipkin["zipkin"]
     payment -. "spans" .-> zipkin
 ```
-
-## Behaviour
-
-`POST /purchase/{id}`:
-
-| Result | Status |
-|---|---|
-| Product has no stock (or doesn't exist) | 409 |
-| Payment gateway returned 200 | 200 |
-| Payment gateway returned 403 | 403 |
-
-Stock is checked but never decremented.
 
 ## Traces
 
@@ -40,7 +28,7 @@ Out-of-stock purchases only have the first two spans.
 
 Every log line of the shop and the payment mock inside a request carries `trace_id` and `span_id`, taken from the span of the inbound request:
 
-```
+```text
 level=WARN msg="payment rejected" trace_id=65d76dea94d2f398 span_id=385ccb0f4ea6d2d0 status=403
 ```
 
