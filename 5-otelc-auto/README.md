@@ -15,8 +15,9 @@ flowchart LR
 
 ## What changed from version 1
 
-- `Dockerfile` and `payment-mock/Dockerfile` install `otelc` and build with `otelc go build`.
+- `Dockerfile` and `payment-mock/Dockerfile` install `otelc` (pinned to a commit of `main`) and build with `otelc go build`.
 - `docker-compose.yml` adds Zipkin and the standard `OTEL_*` environment variables (service name, OTLP endpoint and protocol). Zipkin only handles traces, so the metrics go to Prometheus through its OTLP receiver (`--web.enable-otlp-receiver`), which means they are pushed by the apps instead of scraped. The metric export interval is set to 5s. The logs exporter is disabled.
+- `otel.instrumentation.go` declares the contrib instrumentation modules (see Metrics), and `go.mod` and `go.sum` pull them in.
 - `main.go` passes the request context to the database query and to the payment request (`QueryRowContext`, `NewRequestWithContext`). This is the only code change, and it is required: the instrumentation can only link the spans of a request if the code hands the context down. Without it the inbound request, the `SELECT` and the payment call end up in three unrelated traces.
 
 ## Traces
@@ -32,14 +33,20 @@ Out-of-stock purchases only have the first two spans. The trace context travels 
 
 ## Metrics
 
-Prometheus receives the Go runtime metrics that `otelc` collects by default (`go_memory_used_bytes`, `go_goroutine_count`...). The HTTP server, HTTP client and database metrics do **not** show up. This is not a misconfiguration: the instrumentation hooks bundled in `otelc` v1.2.2 (the latest release) only produce spans for `net/http` and `database/sql`; I extracted the bundle and its hooks contain no metrics code.
+Prometheus receives the Go runtime metrics that `otelc` collects by default (`go_memory_used_bytes`, `go_goroutine_count`...) and, thanks to the contrib modules below, the HTTP metrics:
 
-The metrics code exists in [`opentelemetry-go-compile-contrib`](https://github.com/open-telemetry/opentelemetry-go-compile-contrib), whose modules are declared in an `otel.instrumentation.go` file. That repository has no tagged releases yet, so they can only be pulled as pseudo-versions of `main`. At the time of writing:
+- `http_server_request_duration_seconds`, `http_server_active_requests` and `http_server_response_body_size_bytes` (shop and payment-mock), labeled with `http_route` and `http_response_status_code`.
+- `http_client_request_duration_seconds` and `http_client_active_requests` (shop, towards the payment gateway), labeled with `server_address` and `http_response_status_code`.
 
-- Commits older than about a week resolve, but the `go.opentelemetry.io/otelc-contrib/.../otel/init` package they provide makes `otelc v1.2.2` fail with `package ...otelctrace is not part of a module`. Leaving `init` out makes the build work, but then nothing initializes the SDK and the services export no telemetry at all.
-- The commit that fixes this (`d495b19`, "add no imports from the SDK init and sdk/trace") is from 2026-11-24, and a Go module proxy that holds back recent versions refused to serve it.
+The instrumentation hooks bundled in `otelc` only produce spans for `net/http` and `database/sql`. The metrics code lives in [`opentelemetry-go-compile-contrib`](https://github.com/open-telemetry/opentelemetry-go-compile-contrib), whose modules are declared in an `otel.instrumentation.go` file (`//go:build tools`, blank imports) next to `main.go`:
 
-So HTTP metrics should work with `otelc-contrib` once a commit from `d495b19` onwards (or a tagged release) is available.
+- `otel/init`: initializes the SDK and the runtime metrics. It replaces the built-in initialization.
+- `net/http/otelchttp/server` and `net/http/otelchttp/client`: HTTP spans and metrics (the payment mock only needs `server`).
+- `database/sql/otelcsql`: `select` spans. It produces no metrics, so there are still no database metrics.
+
+The modules are pinned to `v0.1.0`, the first tagged release (2026-12-01). `go get` cannot resolve their package paths, so the requirements are added with `go mod edit -require` followed by `go mod tidy`.
+
+`otelc` v1.2.2 cannot build this: it fails with `package ...otelctrace is not part of a module`. The fix is in v1.3.0, but its release was not available through the Go module proxy used here, so `otelc` is pinned to a pseudo-version of `main` from 2026-11-27 (`6d5561d58dda`) both in the Dockerfiles and, as a `tool` dependency, in `go.mod` (without it `otelc` tries to resolve its own module at the latest version). Once v1.3.0 is available, replace the pseudo-version with it.
 
 ## Run
 
