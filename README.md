@@ -1,4 +1,4 @@
-# OpenTelemetry for Go: from no observability to a collector
+# OpenTelemetry for Go: from no observability to a full instrumented application
 
 Seven versions of the same Go application, each one adding observability to the previous step. They serve as reference material for my [*Discover what is happening inside your Go application with OpenTelemetry*](https://docs.google.com/presentation/d/1OM4WRIcVHwy8QPJl75861WOmmAkIwFyoVP609-RFINw/edit?usp=sharing) talk. 
 
